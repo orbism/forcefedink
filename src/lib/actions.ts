@@ -5,13 +5,15 @@ import { z } from 'zod'
 
 import { getPayloadClient } from './payload'
 import { makeChallenge, verifyChallenge } from './challenge'
+import { ENQUIRY_TYPES } from './enquiry'
 import { env, hasResend } from './env'
 
 const enquirySchema = z.object({
-  type: z.enum(['print', 'original', 'commission', 'general']),
+  type: z.enum(ENQUIRY_TYPES.map((t) => t.value)),
   name: z.string().trim().min(1, 'Tell me your name').max(120),
   email: z.email('That email does not look right'),
   message: z.string().trim().min(10, 'A little more detail, please').max(4000),
+  metAt: z.string().trim().max(200).optional(),
   subject: z.string().trim().max(200).optional(),
   subjectUrl: z.string().trim().max(500).optional(),
   // Honeypot: real people never fill this in.
@@ -33,7 +35,7 @@ const subscribeSchema = z.object({
  * validation and never reaches the server at all. Echoing the values back lets the form
  * restore them as defaults, so a wrong challenge answer costs one field, not the message.
  */
-export type FormValues = { type?: string; name?: string; email?: string; message?: string }
+export type FormValues = { type?: string; name?: string; email?: string; message?: string; metAt?: string }
 
 export type FormState = {
   ok: boolean
@@ -63,6 +65,7 @@ const echo = (data: FormData): FormValues => ({
   name: String(data.get('name') ?? ''),
   email: String(data.get('email') ?? ''),
   message: String(data.get('message') ?? ''),
+  metAt: String(data.get('metAt') ?? ''),
 })
 
 export async function submitEnquiry(_prev: FormState, data: FormData): Promise<FormState> {
@@ -95,6 +98,7 @@ export async function submitEnquiry(_prev: FormState, data: FormData): Promise<F
       name: parsed.data.name,
       email: parsed.data.email,
       message: parsed.data.message,
+      metAt: parsed.data.metAt,
       subjectTitle: parsed.data.subject,
       subjectUrl: parsed.data.subjectUrl,
     },
@@ -104,7 +108,7 @@ export async function submitEnquiry(_prev: FormState, data: FormData): Promise<F
     await payload.sendEmail({
       to: env.EMAIL_TO,
       subject: `Enquiry (${parsed.data.type})${parsed.data.subject ? ` — ${parsed.data.subject}` : ''}`,
-      text: `${parsed.data.name} <${parsed.data.email}>\n\n${parsed.data.message}`,
+      text: `${parsed.data.name} <${parsed.data.email}>${parsed.data.metAt ? `\nMet at: ${parsed.data.metAt}` : ''}\n\n${parsed.data.message}`,
     })
   }
 

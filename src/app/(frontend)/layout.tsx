@@ -39,6 +39,9 @@ export const metadata: Metadata = {
     'Original geometric ink drawings and limited editions by Christopher Edward Wedemire.',
 }
 
+/** Release and close dates pass without a save in the admin, so pages also refresh on a timer. */
+export const revalidate = 300
+
 export default async function FrontendLayout({ children }: { children: ReactNode }) {
   const settings = await getSiteSettings()
 

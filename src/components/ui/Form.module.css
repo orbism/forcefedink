@@ -1,6 +1,9 @@
 .form { display: grid; gap: var(--s-4); max-width: 34rem; }
 
 .field { display: grid; gap: var(--s-2); }
+/* A field that opens when the topic calls for it. */
+.reveal { animation: reveal var(--snap-dur) var(--snap); }
+@keyframes reveal { from { opacity: 0; transform: translateY(-0.4rem); } }
 
 .input,
 .textarea,

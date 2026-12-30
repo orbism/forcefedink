@@ -1,19 +1,13 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 
 import { type FormState, submitEnquiry } from '@/lib/actions'
+import { ENQUIRY_TYPES, type EnquiryType } from '@/lib/enquiry'
 
 import { buttonStyles } from './EnquiryButton'
 import styles from './Form.module.css'
-
-const TYPES = [
-  { value: 'print', label: 'A print' },
-  { value: 'original', label: 'An original' },
-  { value: 'commission', label: 'A commission' },
-  { value: 'general', label: 'Something else' },
-] as const
 
 function Submit() {
   const { pending } = useFormStatus()
@@ -29,7 +23,7 @@ export function EnquiryForm({
   defaultSubject,
   challenge,
 }: {
-  defaultType?: string
+  defaultType?: EnquiryType
   defaultSubject?: string
   /** When present, the answer is required and verified server-side. */
   challenge?: { question: string; token: string } | null
@@ -37,6 +31,7 @@ export function EnquiryForm({
   const [state, action] = useActionState<FormState, FormData>(submitEnquiry, { ok: false })
   // React clears the form after each action; these restore what was typed.
   const prior = state.values
+  const [type, setType] = useState<string>(defaultType)
 
   if (state.ok) {
     return (
@@ -54,14 +49,37 @@ export function EnquiryForm({
         <label className="label" htmlFor="type">
           About
         </label>
-        <select id="type" name="type" className={styles.select} defaultValue={prior?.type || defaultType}>
-          {TYPES.map((t) => (
+        {/* Keyed so a rejected submit remounts it on the topic sent; React's form reset would drop it. */}
+        <select
+          key={prior?.type}
+          id="type"
+          name="type"
+          className={styles.select}
+          defaultValue={prior?.type || defaultType}
+          onChange={(e) => setType(e.target.value)}
+        >
+          {ENQUIRY_TYPES.map((t) => (
             <option key={t.value} value={t.value}>
               {defaultSubject && t.value === defaultType ? `${t.label} — ${defaultSubject}` : t.label}
             </option>
           ))}
         </select>
       </div>
+
+      {type === 'met' && (
+        <div className={`${styles.field} ${styles.reveal}`}>
+          <label className="label" htmlFor="metAt">Where did we meet?</label>
+          <input
+            id="metAt"
+            name="metAt"
+            className={styles.input}
+            defaultValue={prior?.metAt}
+            placeholder="A show, a fair, a studio visit"
+            maxLength={200}
+            required
+          />
+        </div>
+      )}
 
       <div className={styles.field}>
         <label className="label" htmlFor="name">Name</label>

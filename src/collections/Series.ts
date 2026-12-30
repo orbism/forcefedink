@@ -14,7 +14,7 @@ export const Series: CollectionConfig = {
   fields: [
     { name: 'title', type: 'text', required: true },
     slugField(),
-    { name: 'blurb', type: 'textarea', admin: { description: 'One or two lines, shown on the archive index.' } },
+    { name: 'blurb', type: 'textarea', admin: { description: 'One or two lines, shown on the series page in the Archive.' } },
     { name: 'cover', type: 'upload', relationTo: 'media' },
     {
       name: 'order',

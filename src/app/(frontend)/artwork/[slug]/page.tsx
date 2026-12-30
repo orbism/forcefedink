@@ -54,7 +54,7 @@ export default async function ArtworkPage({ params }: Params) {
       from="right"
       showcase={<Carousel slides={images.map((p) => ({ ...p, alt: artwork.title }))} label={`${artwork.title} images`} />}
     >
-      <BackLink fallback={original ? '/originals' : series?.slug ? `/archive/${series.slug}` : '/archive'} />
+      <BackLink fallback={original && !original.archived ? '/originals' : series?.slug ? `/archive/${series.slug}` : '/archive'} />
       <StageHead eyebrow={series?.title ?? 'Original'} title={[artwork.title]} splash={false} />
 
       <dl className={stage.specs}>

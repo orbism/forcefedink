@@ -1,5 +1,7 @@
 import Link from 'next/link'
 
+import type { EnquiryType } from '@/lib/enquiry'
+
 import styles from './Button.module.css'
 
 /**
@@ -15,7 +17,7 @@ export function EnquiryButton({
   ghost = false,
   hold,
 }: {
-  type: 'print' | 'original' | 'commission' | 'general'
+  type: EnquiryType
   subject?: string
   label?: string
   disabled?: boolean

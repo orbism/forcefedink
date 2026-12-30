@@ -1,6 +1,6 @@
 import type { Media } from '@/payload-types'
 
-import type { Edition, OriginalListing } from './shop'
+import type { Edition, Merch, OriginalListing } from './shop'
 
 import { siteUrl } from './site-url'
 
@@ -20,6 +20,10 @@ export const when = (iso: string, withTime = false) =>
 
 /** What an edition's availability actually says to a buyer. */
 export function editionAvailability(e: Edition) {
+  // Closed by its date with prints unsold.
+  if (e.closed && e.status !== 'soldout' && e.status !== 'archived' && e.remaining > 0) {
+    return { label: 'Closed', remaining: e.remaining, soldOut: true, available: false } as const
+  }
   if (e.status === 'upcoming') {
     return { label: 'Coming soon', remaining: e.remaining, soldOut: false, available: false } as const
   }
@@ -35,8 +39,17 @@ export function editionAvailability(e: Edition) {
 export function originalAvailability(original?: OriginalListing | null) {
   if (!original) return null
   if (original.status === 'sold') return { label: 'Sold', price: null, available: false } as const
+  if (original.closed) return { label: 'Closed', price: null, available: false } as const
   if (original.status === 'reserved') return { label: 'Reserved', price: null, available: false } as const
+  if (original.upcoming) return { label: `Available ${when(original.release!)}`, price: null, available: false } as const
   return { label: money(original.price) ?? 'Contact for price', price: original.price, available: true } as const
+}
+
+export function merchAvailability(m: Merch) {
+  if (m.closed) return { label: 'Closed', available: false } as const
+  if (m.upcoming) return { label: `Available ${when(m.release!)}`, available: false } as const
+  if (m.remaining === 0) return { label: 'Sold out', available: false } as const
+  return { label: 'In stock', available: true } as const
 }
 
 /** Payload gives relationships as id or doc depending on depth — normalise. */

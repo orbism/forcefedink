@@ -16,6 +16,16 @@ export const Artworks: CollectionConfig = {
     { name: 'title', type: 'text', required: true },
     slugField(),
     {
+      name: 'listings',
+      type: 'join',
+      collection: 'products',
+      on: 'artwork',
+      admin: {
+        defaultColumns: ['title', 'kind', '_status'],
+        description: 'Sell this artwork: add an edition, the original, or merch. It can have several.',
+      },
+    },
+    {
       name: 'images',
       type: 'array',
       minRows: 1,
@@ -41,7 +51,7 @@ export const Artworks: CollectionConfig = {
       name: 'featured',
       type: 'checkbox',
       defaultValue: false,
-      admin: { position: 'sidebar', description: 'Surface this on the landing page.' },
+      admin: { position: 'sidebar', description: 'Show this in Featured on the home page.' },
     },
     {
       name: 'motif',

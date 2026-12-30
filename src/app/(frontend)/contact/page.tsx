@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 
 import { EnquiryForm } from '@/components/ui/EnquiryForm'
 import { StageHead } from '@/components/ui/StageHead'
+import { isEnquiryType } from '@/lib/enquiry'
 import { InkSpill } from '@/ink/InkSpill'
 import { PageStage } from '@/motion/PageStage'
 
@@ -13,18 +14,14 @@ export const metadata: Metadata = {
   description: 'Enquire about a print, an original, or a commission.',
 }
 
-const TYPES = ['print', 'original', 'commission', 'general'] as const
-type EnquiryType = (typeof TYPES)[number]
-
 /** The only part that depends on the query string, so the stage paints first and this
  *  streams in behind it. */
 async function Enquiry({ searchParams }: { searchParams: Promise<{ type?: string; subject?: string }> }) {
   const { type, subject } = await searchParams
-  const defaultType: EnquiryType = TYPES.includes(type as EnquiryType) ? (type as EnquiryType) : 'general'
   return (
     <>
       {subject && <p className={styles.lede}>About {subject}.</p>}
-      <EnquiryForm defaultType={defaultType} defaultSubject={subject} />
+      <EnquiryForm defaultType={isEnquiryType(type) ? type : 'general'} defaultSubject={subject} />
     </>
   )
 }
@@ -35,7 +32,7 @@ export default function ContactPage({ searchParams }: { searchParams: Promise<{ 
       from="right"
       motif="ouarzazate"
       backdrop={<InkSpill className={styles.spill} />}
-      head={<StageHead splash={false} title={['Contact']} detail={['Editions, originals and commissions.']} />}
+      head={<StageHead splash={false} title={['Contact']} detail={['Editions, originals, merch and commissions.']} />}
     >
       <Suspense>
         <Enquiry searchParams={searchParams} />

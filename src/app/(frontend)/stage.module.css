@@ -29,10 +29,6 @@
   :global([data-from]) .groupTitle::before { display: block; }
 }
 
-/* Grid pages: the view toggle sits on its own line above the first section. */
-.toolbar { display: flex; justify-content: center; margin-bottom: var(--s-8); }
-:global([data-from='left']) .toolbar,
-:global([data-from='right']) .toolbar { justify-content: flex-end; }
 /* Only the sheet's opening heading sits flush; later groups keep their space. */
 section:first-of-type > .groupTitle:first-child { margin-top: 0; }
 .lede { color: var(--haze); max-width: var(--measure); }

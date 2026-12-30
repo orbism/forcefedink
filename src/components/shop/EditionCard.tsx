@@ -9,6 +9,7 @@ import type { Edition } from '@/lib/shop'
 
 import { InkMeter } from './InkMeter'
 import { Roll } from './Roll'
+import { SizePicker } from './SizePicker'
 import styles from './EditionCard.module.css'
 
 /** How long the seal gets before the page turns. */
@@ -27,19 +28,13 @@ export function EditionCard({ edition, opens }: { edition: Edition; opens: strin
   const [sealed, setSealed] = useState(false)
   const s = sizes[k]
   const sold = s.run - s.remaining
-  const state = edition.status === 'upcoming' ? 'upcoming' : edition.status === 'live' && s.remaining > 0 ? 'open' : 'closed'
+  const state = edition.closed || (edition.status === 'live' && s.remaining === 0) ? 'closed' : edition.status === 'upcoming' ? 'upcoming' : 'open'
+  // A run closed by its date can end with prints unsold.
+  const unsold = edition.status !== 'soldout' && edition.status !== 'archived' && s.remaining > 0
 
   return (
     <div className={styles.card}>
-      {sizes.length > 1 && (
-        <div className={styles.sizes} role="group" aria-label="Size">
-          {sizes.map((z, i) => (
-            <button key={z.label} type="button" aria-pressed={i === k} onClick={() => setK(i)}>
-              {z.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <SizePicker sizes={sizes} value={k} onChange={setK} />
 
       <div className={styles.row}>
         <span className={styles.price}>{money(s.price) ?? 'Price on request'}</span>
@@ -54,7 +49,7 @@ export function EditionCard({ edition, opens }: { edition: Edition; opens: strin
         </span>
       </div>
 
-      <InkMeter key={k} run={s.run} sold={state === 'upcoming' ? 0 : state === 'closed' ? s.run : sold} open={state === 'open'} />
+      <InkMeter key={k} run={s.run} sold={state === 'upcoming' ? 0 : state === 'closed' && !unsold ? s.run : sold} open={state === 'open'} />
 
       {state === 'open' && (
         // The print's number is stamped beside the button before the page moves on.
@@ -70,7 +65,7 @@ export function EditionCard({ edition, opens }: { edition: Edition; opens: strin
           </span>
         </div>
       )}
-      {state === 'closed' && <EnquiryButton type="print" disabled disabledLabel="Sold out" />}
+      {state === 'closed' && <EnquiryButton type="print" disabled disabledLabel={unsold ? 'Closed' : 'Sold out'} />}
       {state === 'upcoming' && (
         <div className={styles.notify}>
           <p className="label">Notify me</p>

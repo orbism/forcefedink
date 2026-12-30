@@ -95,6 +95,9 @@ export interface Config {
     'payload-migrations': PayloadMigration;
   };
   collectionsJoins: {
+    artworks: {
+      listings: 'products';
+    };
     variantTypes: {
       options: 'variantOptions';
     };
@@ -193,6 +196,14 @@ export interface Artwork {
    */
   slug?: string | null;
   /**
+   * Sell this artwork: add an edition, the original, or merch. It can have several.
+   */
+  listings?: {
+    docs?: (number | Product)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
    * First image is the one used in grids and as the share image.
    */
   images: {
@@ -222,7 +233,7 @@ export interface Artwork {
   } | null;
   series?: (number | null) | Series;
   /**
-   * Surface this on the landing page.
+   * Show this in Featured on the home page.
    */
   featured?: boolean | null;
   /**
@@ -239,6 +250,109 @@ export interface Artwork {
   };
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products".
+ */
+export interface Product {
+  id: number;
+  /**
+   * Sets which fields appear below.
+   */
+  kind: 'edition' | 'original' | 'merch';
+  title: string;
+  /**
+   * Leave blank to generate from the title.
+   */
+  slug?: string | null;
+  /**
+   * The drawing this is, or is made from. Required for originals; optional for editions and merch.
+   */
+  artwork?: (number | null) | Artwork;
+  /**
+   * Product shots. Falls back to the artwork’s images.
+   */
+  images?:
+    | {
+        image: number | Media;
+        id?: string | null;
+      }[]
+    | null;
+  description?: string | null;
+  edition?: {
+    status?: ('upcoming' | 'live' | 'soldout' | 'archived') | null;
+    release?: string | null;
+    /**
+     * If it sells out early, it stays in its shop category until this date.
+     */
+    closes?: string | null;
+    /**
+     * Finished means sold out or past the close date. Unticked, it stays in its shop category as closed.
+     */
+    archive?: boolean | null;
+    /**
+     * Prints in the run. With size options on, set the run on each size instead.
+     */
+    runSize?: number | null;
+    paper?: string | null;
+    /**
+     * Without size options.
+     */
+    size?: string | null;
+    signed?: boolean | null;
+    numbered?: boolean | null;
+    /**
+     * Falls back to the site-wide shipping note.
+     */
+    shipNote?: string | null;
+  };
+  original?: {
+    status?: ('available' | 'reserved' | 'sold') | null;
+    dimensions?: string | null;
+    framed?: boolean | null;
+    release?: string | null;
+    /**
+     * If it sells out early, it stays in its shop category until this date.
+     */
+    closes?: string | null;
+    /**
+     * Finished means sold out or past the close date. Unticked, it stays in its shop category as closed.
+     */
+    archive?: boolean | null;
+  };
+  merch?: {
+    type?: string | null;
+    material?: string | null;
+    release?: string | null;
+    closes?: string | null;
+    /**
+     * Shown on this item’s page. Leave blank for none.
+     */
+    shipNote?: string | null;
+  };
+  inventory?: number | null;
+  enableVariants?: boolean | null;
+  variantTypes?: (number | VariantType)[] | null;
+  variants?: {
+    docs?: (number | Variant)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  priceInUSDEnabled?: boolean | null;
+  priceInUSD?: number | null;
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -295,6 +409,64 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "variantTypes".
+ */
+export interface VariantType {
+  id: number;
+  label: string;
+  name: string;
+  options?: {
+    docs?: (number | VariantOption)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "variantOptions".
+ */
+export interface VariantOption {
+  id: number;
+  _variantOptions_options_order?: string | null;
+  variantType: number | VariantType;
+  label: string;
+  /**
+   * should be defaulted or dynamic based on label
+   */
+  value: string;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "variants".
+ */
+export interface Variant {
+  id: number;
+  /**
+   * Used for administrative purposes, not shown to customers. This is populated by default.
+   */
+  title?: string | null;
+  product: number | Product;
+  options: (number | VariantOption)[];
+  inventory?: number | null;
+  priceInUSDEnabled?: boolean | null;
+  priceInUSD?: number | null;
+  /**
+   * Prints in this size’s run.
+   */
+  runSize?: number | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "series".
  */
 export interface Series {
@@ -305,7 +477,7 @@ export interface Series {
    */
   slug?: string | null;
   /**
-   * One or two lines, shown on the archive index.
+   * One or two lines, shown on the series page in the Archive.
    */
   blurb?: string | null;
   cover?: (number | null) | Media;
@@ -434,7 +606,8 @@ export interface Faq {
  */
 export interface Enquiry {
   id: number;
-  type: 'print' | 'original' | 'commission' | 'general';
+  type: 'print' | 'original' | 'merch' | 'commission' | 'met' | 'general';
+  metAt?: string | null;
   name: string;
   email: string;
   message: string;
@@ -548,137 +721,6 @@ export interface Address {
   phone?: string | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "variants".
- */
-export interface Variant {
-  id: number;
-  /**
-   * Used for administrative purposes, not shown to customers. This is populated by default.
-   */
-  title?: string | null;
-  product: number | Product;
-  options: (number | VariantOption)[];
-  inventory?: number | null;
-  priceInUSDEnabled?: boolean | null;
-  priceInUSD?: number | null;
-  /**
-   * Prints in this size’s run.
-   */
-  runSize?: number | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "products".
- */
-export interface Product {
-  id: number;
-  title: string;
-  /**
-   * Leave blank to generate from the title.
-   */
-  slug?: string | null;
-  kind: 'edition' | 'original' | 'merch';
-  /**
-   * The drawing this is made from.
-   */
-  artwork?: (number | null) | Artwork;
-  /**
-   * Product shots. Editions and originals fall back to the artwork’s images.
-   */
-  images?:
-    | {
-        image: number | Media;
-        id?: string | null;
-      }[]
-    | null;
-  description?: string | null;
-  edition?: {
-    status?: ('upcoming' | 'live' | 'soldout' | 'archived') | null;
-    release?: string | null;
-    /**
-     * Prints in the run. With size options on, set the run on each size instead.
-     */
-    runSize?: number | null;
-    paper?: string | null;
-    /**
-     * Without size options.
-     */
-    size?: string | null;
-    signed?: boolean | null;
-    numbered?: boolean | null;
-    /**
-     * Falls back to the site-wide shipping note.
-     */
-    shipNote?: string | null;
-  };
-  original?: {
-    status?: ('available' | 'reserved' | 'sold') | null;
-    dimensions?: string | null;
-    framed?: boolean | null;
-  };
-  inventory?: number | null;
-  enableVariants?: boolean | null;
-  variantTypes?: (number | VariantType)[] | null;
-  variants?: {
-    docs?: (number | Variant)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  priceInUSDEnabled?: boolean | null;
-  priceInUSD?: number | null;
-  meta?: {
-    title?: string | null;
-    description?: string | null;
-    /**
-     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
-     */
-    image?: (number | null) | Media;
-  };
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "variantTypes".
- */
-export interface VariantType {
-  id: number;
-  label: string;
-  name: string;
-  options?: {
-    docs?: (number | VariantOption)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "variantOptions".
- */
-export interface VariantOption {
-  id: number;
-  _variantOptions_options_order?: string | null;
-  variantType: number | VariantType;
-  label: string;
-  /**
-   * should be defaulted or dynamic based on label
-   */
-  value: string;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -917,6 +959,7 @@ export interface PayloadMigration {
 export interface ArtworksSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
+  listings?: T;
   images?:
     | T
     | {
@@ -1084,6 +1127,7 @@ export interface FaqsSelect<T extends boolean = true> {
  */
 export interface EnquiriesSelect<T extends boolean = true> {
   type?: T;
+  metAt?: T;
   name?: T;
   email?: T;
   message?: T;
@@ -1194,9 +1238,9 @@ export interface VariantOptionsSelect<T extends boolean = true> {
  * via the `definition` "products_select".
  */
 export interface ProductsSelect<T extends boolean = true> {
+  kind?: T;
   title?: T;
   slug?: T;
-  kind?: T;
   artwork?: T;
   images?:
     | T
@@ -1210,6 +1254,8 @@ export interface ProductsSelect<T extends boolean = true> {
     | {
         status?: T;
         release?: T;
+        closes?: T;
+        archive?: T;
         runSize?: T;
         paper?: T;
         size?: T;
@@ -1223,6 +1269,18 @@ export interface ProductsSelect<T extends boolean = true> {
         status?: T;
         dimensions?: T;
         framed?: T;
+        release?: T;
+        closes?: T;
+        archive?: T;
+      };
+  merch?:
+    | T
+    | {
+        type?: T;
+        material?: T;
+        release?: T;
+        closes?: T;
+        shipNote?: T;
       };
   inventory?: T;
   enableVariants?: T;

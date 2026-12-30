@@ -2,11 +2,13 @@ import Link from 'next/link'
 
 import { buttonStyles } from '@/components/ui/EnquiryButton'
 import { InkMeter } from '@/components/shop/InkMeter'
+import { CardGrid } from '@/components/ui/CardGrid'
 import { Countdown } from '@/components/ui/Countdown'
 import { SubscribeForm } from '@/components/ui/SubscribeForm'
 import { InkSplat } from '@/ink/InkSplat'
-import { mediaUrl, money, when } from '@/lib/format'
-import { getNextEdition, getPastEditions, getSiteSettings } from '@/lib/queries'
+import { artworkCard } from '@/lib/cards'
+import { editionAvailability, mediaUrl, money, when } from '@/lib/format'
+import { getArtworks, getNextEdition, getPastEditions, getSiteSettings } from '@/lib/queries'
 import { PageStage } from '@/motion/PageStage'
 import { ENTER_DELAY, traceEnd, traceFlood } from '@/motion/timing'
 import { TraceTitle } from '@/motion/TraceTitle'
@@ -22,7 +24,8 @@ const STACK_START = ENTER_DELAY + 140
 const thumb = (e: Edition) => mediaUrl(e.images?.[0]?.image, 'thumb') ?? mediaUrl(e.artwork?.images?.[0]?.image, 'thumb')
 
 export default async function HomePage() {
-  const [next, past, settings] = await Promise.all([getNextEdition(), getPastEditions(), getSiteSettings()])
+  const [next, past, settings, artworks] = await Promise.all([getNextEdition(), getPastEditions(), getSiteSettings(), getArtworks()])
+  const featured = artworks.filter((a) => a.featured)
   const tagline = settings?.hero?.tagline || 'Hand-drawn geometry in ink and gold. Limited editions.'
 
   return (
@@ -87,7 +90,7 @@ export default async function HomePage() {
                         <span className={styles.pastTitle}>{d.title}</span>
                         <span className={styles.pastMeta}>
                           {d.release ? when(d.release) : '—'} · {d.sold}/{d.run} ·{' '}
-                          {d.status === 'archived' ? 'Archived' : 'Sold out'}
+                          {editionAvailability(d).label}
                         </span>
                       </span>
                     </Link>
@@ -98,6 +101,13 @@ export default async function HomePage() {
           </section>
         )}
       </div>
+
+      {featured.length > 0 && (
+        <section>
+          <h2 className={`${stage.groupTitle} ${styles.featured}`}>Featured</h2>
+          <CardGrid items={featured.map(artworkCard)} sizes="(min-width: 900px) 25vw, 50vw" />
+        </section>
+      )}
     </PageStage>
   )
 }

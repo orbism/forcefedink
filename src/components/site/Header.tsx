@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import { Ammonite } from './Ammonite'
-import { CONTACT, NAV } from './nav'
+import { CONTACT, inSection, NAV } from './nav'
 import styles from './Header.module.css'
 
 export function Header() {
@@ -34,7 +34,7 @@ export function Header() {
               key={item.href}
               href={item.href}
               className={styles.link}
-              aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
+              aria-current={inSection(pathname, item.href) ? 'page' : undefined}
             >
               {item.label}
             </Link>

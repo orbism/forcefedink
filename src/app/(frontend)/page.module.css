@@ -38,6 +38,9 @@
   border-image: linear-gradient(90deg, var(--gold), var(--indigo-lift)) 1;
 }
 
+/* Follows the two columns, so it keeps the space above it. */
+.featured:first-child { margin-top: var(--s-16); }
+
 .meter { margin-top: var(--s-6); }
 
 .actions { max-width: 16rem; margin-top: var(--s-8); }

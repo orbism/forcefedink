@@ -1,5 +1,12 @@
 import type { CollectionOverride } from '@payloadcms/plugin-ecommerce/types'
-import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionBeforeChangeHook, Field } from 'payload'
+import type {
+  CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
+  CollectionBeforeChangeHook,
+  Field,
+  RelationshipFieldSingleValidation,
+  Where,
+} from 'payload'
 
 import { slugField } from '../fields/slug'
 import { bust } from '../hooks/revalidate'
@@ -14,31 +21,69 @@ import { bust } from '../hooks/revalidate'
  */
 const kindIs = (k: string) => (data: Record<string, unknown> | undefined) => data?.kind === k
 
+const date = (name: string, label: string, description?: string): Field => ({
+  name,
+  label,
+  type: 'date',
+  admin: { width: '33%', date: { pickerAppearance: 'dayAndTime' }, description },
+})
+const release = date('release', 'Release date')
+
+/** When a piece goes on sale, when it stops, and whether it moves to the Archive after. */
+const saleWindow: Field = {
+  type: 'row',
+  fields: [
+    release,
+    date('closes', 'Close date', 'If it sells out early, it stays in its shop category until this date.'),
+    {
+      name: 'archive',
+      label: 'Move to Archive when finished',
+      type: 'checkbox',
+      defaultValue: true,
+      admin: {
+        width: '34%',
+        description: 'Finished means sold out or past the close date. Unticked, it stays in its shop category as closed.',
+      },
+    },
+  ],
+}
+
+/** An original is the one drawing itself: it needs its artwork, and an artwork has only one. */
+const oneOriginal: RelationshipFieldSingleValidation = async (value, { data, id, req }) => {
+  if ((data as { kind?: string } | undefined)?.kind !== 'original') return true
+  if (!value) return 'Choose the artwork this is the original of.'
+  const and: Where[] = [{ kind: { equals: 'original' } }, { artwork: { equals: value } }]
+  if (id) and.push({ id: { not_equals: id } })
+  const { totalDocs } = await req.payload.count({ collection: 'products', where: { and }, req })
+  return totalDocs ? 'This artwork already has an original listed.' : true
+}
+
 const fields: Field[] = [
-  { name: 'title', type: 'text', required: true },
-  slugField(),
   {
     name: 'kind',
-    type: 'select',
+    label: 'Category',
+    type: 'radio',
     required: true,
-    defaultValue: 'edition',
     options: [
       { label: 'Edition', value: 'edition' },
       { label: 'Original', value: 'original' },
       { label: 'Merch', value: 'merch' },
     ],
-    admin: { position: 'sidebar' },
+    admin: { layout: 'horizontal', description: 'Sets which fields appear below.' },
   },
+  { name: 'title', type: 'text', required: true },
+  slugField(),
   {
     name: 'artwork',
     type: 'relationship',
     relationTo: 'artworks',
-    admin: { condition: (data) => data?.kind !== 'merch', description: 'The drawing this is made from.' },
+    validate: oneOriginal,
+    admin: { description: 'The drawing this is, or is made from. Required for originals; optional for editions and merch.' },
   },
   {
     name: 'images',
     type: 'array',
-    admin: { description: 'Product shots. Editions and originals fall back to the artwork’s images.' },
+    admin: { description: 'Product shots. Falls back to the artwork’s images.' },
     fields: [{ name: 'image', type: 'upload', relationTo: 'media', required: true }],
   },
   { name: 'description', type: 'textarea' },
@@ -48,23 +93,17 @@ const fields: Field[] = [
     admin: { condition: kindIs('edition') },
     fields: [
       {
-        type: 'row',
-        fields: [
-          {
-            name: 'status',
-            type: 'select',
-            defaultValue: 'upcoming',
-            options: [
-              { label: 'Upcoming', value: 'upcoming' },
-              { label: 'Open', value: 'live' },
-              { label: 'Sold out', value: 'soldout' },
-              { label: 'Archived', value: 'archived' },
-            ],
-            admin: { width: '50%' },
-          },
-          { name: 'release', type: 'date', admin: { width: '50%', date: { pickerAppearance: 'dayAndTime' } } },
+        name: 'status',
+        type: 'select',
+        defaultValue: 'upcoming',
+        options: [
+          { label: 'Upcoming', value: 'upcoming' },
+          { label: 'Open', value: 'live' },
+          { label: 'Sold out', value: 'soldout' },
+          { label: 'Archived', value: 'archived' },
         ],
       },
+      saleWindow,
       {
         name: 'runSize',
         type: 'number',
@@ -111,6 +150,23 @@ const fields: Field[] = [
         ],
       },
       { name: 'framed', type: 'checkbox' },
+      saleWindow,
+    ],
+  },
+  {
+    name: 'merch',
+    type: 'group',
+    admin: { condition: kindIs('merch') },
+    fields: [
+      {
+        type: 'row',
+        fields: [
+          { name: 'type', type: 'text', admin: { width: '50%', placeholder: 'T-shirt' } },
+          { name: 'material', type: 'text', admin: { width: '50%', placeholder: 'Heavyweight cotton' } },
+        ],
+      },
+      { type: 'row', fields: [release, date('closes', 'Close date')] },
+      { name: 'shipNote', type: 'textarea', admin: { description: 'Shown on this item’s page. Leave blank for none.' } },
     ],
   },
 ]
@@ -123,9 +179,26 @@ const autoSoldOut: CollectionBeforeChangeHook = ({ data }) => {
   return data
 }
 
+/** Originals are always 1/1: no sizes, and stock follows the status. */
+const oneOfOne: CollectionBeforeChangeHook = ({ data }) =>
+  data?.kind === 'original'
+    ? { ...data, enableVariants: false, inventory: data.original?.status === 'sold' ? 0 : 1 }
+    : data
+
 /** Everywhere a product or one of its sizes appears: lists, edition pages, and the artwork
  *  pages that sell the originals. Saving a draft refreshes too, harmlessly. */
-const SHOP_PAGES = ['/', '/editions', '/originals', '/archive', '/(frontend)/editions/[slug]', '/(frontend)/artwork/[slug]']
+const SHOP_PAGES = [
+  '/',
+  '/shop',
+  '/editions',
+  '/originals',
+  '/merch',
+  '/archive',
+  '/(frontend)/archive/[series]',
+  '/(frontend)/editions/[slug]',
+  '/(frontend)/merch/[slug]',
+  '/(frontend)/artwork/[slug]',
+]
 const revalidate: CollectionAfterChangeHook = ({ doc }) => {
   bust(SHOP_PAGES)
   return doc
@@ -135,11 +208,16 @@ const revalidateDelete: CollectionAfterDeleteHook = ({ doc }) => {
   return doc
 }
 
-/** An original is one of one: its status says whether it's for sale, so stock is hidden. */
-const hideStockOnOriginals = (f: Field): Field =>
-  f.type === 'number' && f.name === 'inventory'
-    ? { ...f, admin: { ...f.admin, condition: (data) => !data?.enableVariants && data?.kind !== 'original' } }
-    : f
+/** An original's status says whether it's for sale, so stock and size options are hidden. */
+const STOCK_FIELDS = ['inventory', 'enableVariants', 'variantTypes', 'variants']
+const hideOnOriginals = (f: Field): Field => {
+  if (!('name' in f) || !STOCK_FIELDS.includes(f.name)) return f
+  const shown = f.admin?.condition
+  return {
+    ...f,
+    admin: { ...f.admin, condition: (data, sibling, ctx) => data?.kind !== 'original' && (shown?.(data, sibling, ctx) ?? true) },
+  } as Field
+}
 
 export const productsOverride: CollectionOverride = ({ defaultCollection }) => ({
   ...defaultCollection,
@@ -149,10 +227,10 @@ export const productsOverride: CollectionOverride = ({ defaultCollection }) => (
     defaultColumns: ['title', 'kind', 'inventory', '_status'],
     group: 'Shop',
   },
-  fields: [...fields, ...defaultCollection.fields.map(hideStockOnOriginals)],
+  fields: [...fields, ...defaultCollection.fields.map(hideOnOriginals)],
   hooks: {
     ...defaultCollection.hooks,
-    beforeChange: [...(defaultCollection.hooks?.beforeChange ?? []), autoSoldOut],
+    beforeChange: [...(defaultCollection.hooks?.beforeChange ?? []), autoSoldOut, oneOfOne],
     afterChange: [...(defaultCollection.hooks?.afterChange ?? []), revalidate],
     afterDelete: [...(defaultCollection.hooks?.afterDelete ?? []), revalidateDelete],
   },

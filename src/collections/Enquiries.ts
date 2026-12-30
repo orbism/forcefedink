@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { isAdmin } from '../access'
+import { ENQUIRY_TYPES } from '../lib/enquiry'
 
 /**
  * Written by the public enquiry form via the local API (overrideAccess), read only by admins.
@@ -20,13 +21,9 @@ export const Enquiries: CollectionConfig = {
       name: 'type',
       type: 'select',
       required: true,
-      options: [
-        { label: 'Print', value: 'print' },
-        { label: 'Original', value: 'original' },
-        { label: 'Commission', value: 'commission' },
-        { label: 'General', value: 'general' },
-      ],
+      options: ENQUIRY_TYPES.map(({ value, admin }) => ({ label: admin, value })),
     },
+    { name: 'metAt', label: 'Where we met', type: 'text', admin: { condition: (data) => data?.type === 'met' } },
     {
       type: 'row',
       fields: [
